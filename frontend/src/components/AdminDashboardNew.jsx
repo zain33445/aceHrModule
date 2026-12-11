@@ -31,7 +31,6 @@ import { SlideUp, FadeIn } from "./animations";
 import { Badge } from "./common/Badge";
 import api, { saveBlob } from "../services/api";
 import StaffManager from "./StaffManager";
-import { AttendanceFilters } from "./common/AttendanceFilters";
 import { Pagination } from "./common/Pagination";
 
 import { DashboardAnalytics } from "./analytics/DashboardAnalytics";
@@ -52,12 +51,9 @@ import CallsTab from "./calls/CallsTab";
 import { PayrollTab } from "./salary/PayrollTab";
 import { PayslipPDFButton } from "./salary/PayslipPDFButton";
 import { SettingsTab } from "./dashboard/SettingsTab";
+import AdminAttendanceTab from "./dashboard/AdminAttendanceTab";
 import TabAccessManager from "./dashboard/TabAccessManager";
-import {
-  formatDateLocal,
-  formatTime12h,
-  calculateWorkingHours,
-} from "../utils/formatters";
+import { formatDateLocal } from "../utils/formatters";
 import { OvertimeAdminTab } from "./overtime/OvertimeAdminTab";
 import { PDFViewer } from "./common/PDFViewer";
 
@@ -78,7 +74,6 @@ function AdminDashboardNew({
 
   const [absences, setAbsences] = useState([]);
   const [overviewLoading, setOverviewLoading] = useState(false);
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
   const [disputeLoading, setDisputeLoading] = useState(false);
   const [disputes, setDisputes] = useState([]);
   const [disputePagination, setDisputePagination] = useState({
@@ -89,11 +84,6 @@ function AdminDashboardNew({
   const [selectedDispute, setSelectedDispute] = useState(null);
   const [showDisputeDetail, setShowDisputeDetail] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    totalPages: 1,
-    totalRecords: 0,
-  });
   const [attendanceFilters, setAttendanceFilters] = useState({
     startDate: undefined,
     endDate: undefined,
@@ -114,14 +104,6 @@ function AdminDashboardNew({
     try {
       await api.syncAttendanceToday();
       fetchOverviewData();
-      if (activeTab === "attendance")
-        fetchAttendanceData(
-          attendanceFilters.startDate,
-          attendanceFilters.endDate,
-          attendanceFilters.status,
-          attendanceFilters.userId,
-          pagination.currentPage,
-        );
     } catch (err) {
       console.error("Failed to sync", err);
       alert("Failed to sync attendance");
@@ -135,8 +117,6 @@ function AdminDashboardNew({
       activeTab.toLocaleUpperCase() === "analytics"
     ) {
       fetchOverviewData();
-    } else if (activeTab === "attendance") {
-      fetchAttendanceData();
     } else if (activeTab?.toLocaleLowerCase() === "disputes") {
       fetchDisputeData();
     }
@@ -291,38 +271,6 @@ function AdminDashboardNew({
     }
     setOverviewLoading(false);
   }, [employees.length]);
-
-  const fetchAttendanceData = useCallback(
-    async (startDate, endDate, status, userId, page = 1) => {
-      setAttendanceLoading(true);
-      const sDate =
-        startDate !== undefined ? startDate : attendanceFilters.startDate;
-      const eDate = endDate !== undefined ? endDate : attendanceFilters.endDate;
-      const st = status !== undefined ? status : attendanceFilters.status;
-      const uId = userId !== undefined ? userId : attendanceFilters.userId;
-
-      try {
-        const absencesRes = await api.getAbsences(sDate, eDate, st, uId, page);
-        const { records, total } = absencesRes.data;
-        setAbsences(records || []);
-        setPagination({
-          currentPage: page,
-          totalPages: Math.ceil(total / 20),
-          totalRecords: total,
-        });
-        setAttendanceFilters({
-          startDate: sDate,
-          endDate: eDate,
-          status: st,
-          userId: uId,
-        });
-      } catch (err) {
-        console.error("Error fetching attendance:", err);
-      }
-      setAttendanceLoading(false);
-    },
-    [attendanceFilters],
-  );
 
   const fetchDisputeData = useCallback(async (page = 1) => {
     setDisputeLoading(true);
@@ -504,29 +452,9 @@ function AdminDashboardNew({
         id: "attendance",
         label: "Attendance",
         content: (
-          <AttendanceTab
-            absences={absences}
+          <AdminAttendanceTab
             employees={employees}
-            loading={attendanceLoading}
-            pagination={pagination}
-            onFilterChange={(f) =>
-              fetchAttendanceData(
-                f.startDate,
-                f.endDate,
-                f.category,
-                f.userId,
-                1,
-              )
-            }
-            onPageChange={(page) =>
-              fetchAttendanceData(
-                undefined,
-                undefined,
-                undefined,
-                undefined,
-                page,
-              )
-            }
+            onFiltersChange={setAttendanceFilters}
           />
         ),
       },
@@ -680,13 +608,10 @@ function AdminDashboardNew({
       stats,
       employees,
       absences,
-      attendanceLoading,
-      pagination,
       report,
       disputes,
       disputeLoading,
       disputePagination,
-      fetchAttendanceData,
       fetchDisputeData,
       fetchOverviewData,
       handleUpdateEmployee,
@@ -763,121 +688,6 @@ function AdminDashboardNew({
 }
 
 // --- Sub-components ---
-
-function AttendanceTab({
-  absences,
-  employees,
-  loading,
-  pagination,
-  onFilterChange,
-  onPageChange,
-}) {
-  return (
-    <SlideUp>
-      <AttendanceFilters
-        onFilterChange={onFilterChange}
-        employees={employees}
-      />
-      <Card>
-        <CardHeader>
-          <h3 className="text-lg font-semibold text-neutral-900">
-            Attendance Records
-          </h3>
-          <span className="text-sm text-neutral-500">
-            Total Records: {pagination?.totalRecords || 0}
-          </span>
-        </CardHeader>
-        <CardBody className="p-0">
-          {loading ? (
-            <div className="text-center py-8">Loading...</div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-neutral-50 border-b border-neutral-200">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Sr#
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Employee
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Date
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Check In
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Check Out
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Hours
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-neutral-500 uppercase">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-200">
-                    {absences
-                      ?.filter((record) => record.status !== "weekend")
-                      .map((record, idx) => (
-                        <tr
-                          key={idx}
-                          className="hover:bg-neutral-50 transition-colors"
-                        >
-                          <td className="px-6 py-4 text-neutral-500">
-                            {(pagination.currentPage - 1) * 20 + idx + 1}
-                          </td>
-                          <td className="px-6 py-4">
-                            {record.user?.name || `Employee #${record.user_id}`}
-                          </td>
-                          <td className="px-6 py-4">
-                            {new Date(record.date).toLocaleDateString()}
-                          </td>
-                          <td className="px-6 py-4 font-mono text-sm">
-                            {formatTime12h(record.check_in_time)}
-                          </td>
-                          <td className="px-6 py-4 font-mono text-sm">
-                            {formatTime12h(record.check_out_time)}
-                          </td>
-                          <td className="px-6 py-4">
-                            {calculateWorkingHours(
-                              record.check_in_time,
-                              record.check_out_time,
-                            ) || "-"}
-                          </td>
-                          <td className="px-6 py-4">
-                            <Badge
-                              variant={
-                                record.status === "present"
-                                  ? "success"
-                                  : record.status === "absent"
-                                    ? "error"
-                                    : "warning"
-                              }
-                            >
-                              {record.status}
-                            </Badge>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination
-                currentPage={pagination.currentPage}
-                totalPages={pagination.totalPages}
-                onPageChange={onPageChange}
-              />
-            </>
-          )}
-        </CardBody>
-      </Card>
-    </SlideUp>
-  );
-}
 
 // --- ENHANCED DISPUTE COMPONENTS ---
 
