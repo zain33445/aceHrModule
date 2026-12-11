@@ -463,6 +463,20 @@ export async function toggleMessageReaction(userId: string, messageId: string, e
   return { conversationId: message.conversation_id, messageId, reactions, participantIds };
 }
 
+/** Soft-delete one of the user's own messages; returns who to broadcast to. */
+export async function deleteMessage(userId: string, messageId: string) {
+  const message = await prisma.chatMessage.findFirst({
+    where: { id: messageId, deleted_at: null },
+    select: { id: true, conversation_id: true, sender_user_id: true },
+  });
+  if (!message) throw new ChatError(404, 'Message not found');
+  if (message.sender_user_id !== userId) throw new ChatError(403, 'You can only delete your own messages');
+
+  const participantIds = await assertMemberAndGetParticipants(message.conversation_id, userId);
+  await prisma.chatMessage.update({ where: { id: messageId }, data: { deleted_at: new Date() } });
+  return { conversationId: message.conversation_id, messageId, participantIds };
+}
+
 async function loadReactionSummaries(messageId: string): Promise<ReactionSummary[]> {
   const rows = await prisma.chatMessageReaction.findMany({
     where: { message_id: messageId },
@@ -491,6 +505,7 @@ export async function listConversations(userId: string) {
             select: { user: { select: { id: true, name: true, role: true } } },
           },
           messages: {
+            where: { deleted_at: null },
             orderBy: { created_at: 'desc' },
             take: 1,
             select: { message_text: true, created_at: true, sender_user_id: true },
@@ -505,7 +520,7 @@ export async function listConversations(userId: string) {
   for (const m of memberships) {
     const c = m.conversation;
     const unread = await prisma.chatMessage.count({
-      where: { conversation_id: c.id, created_at: { gt: m.last_read_at }, sender_user_id: { not: userId } },
+      where: { conversation_id: c.id, deleted_at: null, created_at: { gt: m.last_read_at }, sender_user_id: { not: userId } },
     });
 
     // Check if the last message has been seen by the other participants

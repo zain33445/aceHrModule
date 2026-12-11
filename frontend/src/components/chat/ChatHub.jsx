@@ -154,6 +154,11 @@ export default function ChatHub({ user, fullHeight = false }) {
       setMessages((prev) => prev.map((m) =>
         m.id === evt.messageId ? { ...m, reactions: evt.reactions || [] } : m
       ));
+    } else if (evt.type === 'MESSAGE_DELETED') {
+      if (evt.conversationId === activeId) {
+        setMessages((prev) => prev.filter((m) => m.id !== evt.messageId));
+      }
+      refreshConversations();
     } else if (evt.type === 'TYPING' && evt.conversationId === activeId && evt.userId !== myId) {
       setTypingIn(evt.conversationId);
       clearTimeout(typingTimer.current);
@@ -228,6 +233,18 @@ export default function ChatHub({ user, fullHeight = false }) {
       const pos = start + emoji.length;
       el.setSelectionRange(pos, pos);
     });
+  };
+
+  const deleteMessage = async (messageId) => {
+    if (!window.confirm('Delete this message?')) return;
+    try {
+      await api.deleteChatMessage(messageId);
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      refreshConversations();
+    } catch (e) {
+      console.error('delete failed', e);
+      alert(e?.response?.data?.error || 'Failed to delete message');
+    }
   };
 
   const toggleReaction = async (messageId, emoji) => {
@@ -521,6 +538,15 @@ export default function ChatHub({ user, fullHeight = false }) {
                             opacity: hoveredMessage === m.id || reactionFor === m.id ? 1 : 0.35,
                           }}
                         >☺</button>
+                        {isMine && (
+                          <button
+                            type="button"
+                            title="Delete message"
+                            aria-label="Delete message"
+                            onClick={() => deleteMessage(m.id)}
+                            style={{ ...S.reactTrigger, opacity: hoveredMessage === m.id ? 1 : 0.35 }}
+                          >🗑</button>
+                        )}
                       </div>
                       {reactionFor === m.id && (
                         <div ref={reactionPickerRef}

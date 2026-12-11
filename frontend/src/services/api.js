@@ -436,6 +436,8 @@ const api = {
     axios.post(`${API_BASE}/chat/conversations/${conversationId}/read`, { user_id: userId }),
   toggleChatReaction: (userId, messageId, emoji) =>
     axios.post(`${API_BASE}/chat/messages/${messageId}/reactions`, { user_id: userId, emoji }),
+  // Signed identity (Bearer token), like the custom-group calls above
+  deleteChatMessage: (messageId) => axios.delete(`${API_BASE}/chat/messages/${messageId}`),
   chatAttachmentUrl: (conversationLessAttachmentId, userId) =>
     `${API_BASE}/chat/attachments/${conversationLessAttachmentId}?user_id=${encodeURIComponent(userId)}`,
 
