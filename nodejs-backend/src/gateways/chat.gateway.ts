@@ -113,6 +113,11 @@ export class ChatGateway {
     this.broadcastToParticipants(participantIds, { type: 'REACTION', ...payload });
   }
 
+  /** Tell every participant's live sockets a message was deleted. */
+  broadcastMessageDeleted(participantIds: string[], payload: { conversationId: string; messageId: string }): void {
+    this.broadcastToParticipants(participantIds, { type: 'MESSAGE_DELETED', ...payload });
+  }
+
   /** Tell these users to reload their inbox (group created / members changed). */
   broadcastConversationsChanged(userIds: string[]): void {
     this.broadcastToParticipants(userIds, { type: 'CONVERSATIONS_CHANGED' });
