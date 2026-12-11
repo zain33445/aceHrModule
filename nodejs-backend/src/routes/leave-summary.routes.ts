@@ -57,34 +57,36 @@ router.get('/', async (req, res) => {
       accrualMap.set(key(p.user_id, p.leave_type_id), Number(p.accrual_rate) || 0);
     }
 
-    const employees = users.map((user) => {
-      const rows = leaveTypes.map((lt) => {
-        const k = key(user.id, lt.id);
-        return {
-          leave_type_id: lt.id,
-          name: lt.name,
-          remaining: Number(Number(remainingMap.get(k) || 0).toFixed(2)),
-          used: Number(Number(usedMap.get(k) || 0).toFixed(2)),
-          accrual_rate: Number(Number(accrualMap.get(k) || 0).toFixed(2)),
+    const employees = users
+      .map((user) => {
+        const rows = leaveTypes.map((lt) => {
+          const k = key(user.id, lt.id);
+          return {
+            leave_type_id: lt.id,
+            name: lt.name,
+            remaining: Number(Number(remainingMap.get(k) || 0).toFixed(2)),
+            used: Number(Number(usedMap.get(k) || 0).toFixed(2)),
+            accrual_rate: Number(Number(accrualMap.get(k) || 0).toFixed(2)),
+          };
+        });
+
+        const totals = {
+          remaining: Number(rows.reduce((s, r) => s + r.remaining, 0).toFixed(2)),
+          used: Number(rows.reduce((s, r) => s + r.used, 0).toFixed(2)),
+          accrual: Number(rows.reduce((s, r) => s + r.accrual_rate, 0).toFixed(2)),
         };
-      });
 
-      const totals = {
-        remaining: Number(rows.reduce((s, r) => s + r.remaining, 0).toFixed(2)),
-        used: Number(rows.reduce((s, r) => s + r.used, 0).toFixed(2)),
-        accrual: Number(rows.reduce((s, r) => s + r.accrual_rate, 0).toFixed(2)),
-      };
-
-      return {
-        id: user.id,
-        name: user.name,
-        status: user.status,
-        department_id: user.department_id,
-        department: user.department?.name || '',
-        types: rows,
-        totals,
-      };
-    });
+        return {
+          id: user.id,
+          name: user.name,
+          status: user.status,
+          department_id: user.department_id,
+          department: user.department?.name || '',
+          types: rows,
+          totals,
+        };
+      })
+      .sort((a, b) => a.name.trim().localeCompare(b.name.trim(), undefined, { sensitivity: 'base' }));
 
     res.json({ leaveTypes, employees });
   } catch (error) {

@@ -233,7 +233,7 @@ router.put('/:id/status', async (req, res) => {
       const leaveReq = await tx.leaveRequest.findUnique({ where: { id: reqId } });
       if (!leaveReq) throw new Error('Not found');
       if (leaveReq.status !== 'PENDING') throw new Error('Request already processed');
-      if (leaveReq.lead_status !== 'approved') throw new Error('Lead approval is required before admin action');
+      //if (leaveReq.lead_status !== 'approved') throw new Error('Lead approval is required before admin action');
 
       // 1. Lock User
       await tx.$executeRaw`SELECT 1 FROM user_leave_locks WHERE user_id = ${leaveReq.user_id} FOR UPDATE`;
@@ -324,7 +324,8 @@ router.put('/:id/status', async (req, res) => {
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'Conflict: This request was already processed' });
     }
-    res.status(500).json({ error: 'Failed to update leave request' });
+    res.status(500).json({ msg: error, error: 'Failed to update leave request' });
+
   }
 });
 

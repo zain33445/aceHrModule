@@ -96,6 +96,22 @@ export async function getAdminHrUserIds(): Promise<string[]> {
 
 // ── Conversations ─────────────────────────────────────────
 
+// Serialize direct-conversation creation per user pair: findFirst + create is a
+// read-then-write race, and concurrent requests (double click, several windows)
+// used to create several chats for the same two people.
+const directPairLocks = new Map<string, Promise<unknown>>();
+
+function withDirectPairLock<T>(pairKey: string, fn: () => Promise<T>): Promise<T> {
+  const prev = directPairLocks.get(pairKey) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.then(() => undefined, () => undefined);
+  directPairLocks.set(pairKey, tail);
+  void tail.then(() => {
+    if (directPairLocks.get(pairKey) === tail) directPairLocks.delete(pairKey);
+  });
+  return run;
+}
+
 /** Open (or reuse) a 1:1 direct conversation between two users. Enforces canOpenDirect. */
 export async function getOrCreateDirect(requesterId: string, otherUserId: string) {
   const a = await loadChatUser(requesterId);
@@ -103,25 +119,29 @@ export async function getOrCreateDirect(requesterId: string, otherUserId: string
   if (!a || !b) throw new ChatError(404, 'User not found');
   if (!canOpenDirect(a, b)) throw new ChatError(403, 'You are not allowed to message this user');
 
-  // Reuse an existing direct conversation containing exactly these two users.
-  const existing = await prisma.chatConversation.findFirst({
-    where: {
-      conversation_type: 'direct',
-      participants: { every: { user_id: { in: [a.id, b.id] } } },
-      AND: [
-        { participants: { some: { user_id: a.id } } },
-        { participants: { some: { user_id: b.id } } },
-      ],
-    },
-  });
-  if (existing) return existing;
+  const pairKey = [a.id, b.id].sort().join(':');
+  return withDirectPairLock(pairKey, async () => {
+    // Reuse an existing direct conversation containing exactly these two users.
+    const existing = await prisma.chatConversation.findFirst({
+      where: {
+        conversation_type: 'direct',
+        participants: { every: { user_id: { in: [a.id, b.id] } } },
+        AND: [
+          { participants: { some: { user_id: a.id } } },
+          { participants: { some: { user_id: b.id } } },
+        ],
+      },
+      orderBy: { created_at: 'asc' },
+    });
+    if (existing) return existing;
 
-  return prisma.chatConversation.create({
-    data: {
-      conversation_type: 'direct',
-      created_by_user_id: requesterId,
-      participants: { create: [{ user_id: a.id }, { user_id: b.id }] },
-    },
+    return prisma.chatConversation.create({
+      data: {
+        conversation_type: 'direct',
+        created_by_user_id: requesterId,
+        participants: { create: [{ user_id: a.id }, { user_id: b.id }] },
+      },
+    });
   });
 }
 

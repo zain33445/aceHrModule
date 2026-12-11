@@ -34,6 +34,19 @@ export class AbsenceService {
     };
   }
 
+  /**
+   * Inclusive-day range bounds. Attendance records are keyed at canonical noon
+   * UTC on their calendar day, so a `lte` bound must reach end-of-day or the
+   * last day of the range (e.g. last day of month) is silently excluded.
+   */
+  private static getUtcDayStart(dateRaw: Date): Date {
+    return this.getUtcDayWindow(dateRaw).startOfWindow;
+  }
+
+  private static getUtcDayEnd(dateRaw: Date): Date {
+    return this.getUtcDayWindow(dateRaw).endOfWindow;
+  }
+
   private static formatAttendanceClockTime(date: Date): string {
     return date.toLocaleTimeString('en-US', {
       hour: '2-digit',
@@ -648,8 +661,8 @@ export class AbsenceService {
 
     if (startDate || endDate) {
       whereClause.date = {};
-      if (startDate) whereClause.date.gte = startDate;
-      if (endDate) whereClause.date.lte = endDate;
+      if (startDate) whereClause.date.gte = this.getUtcDayStart(startDate);
+      if (endDate) whereClause.date.lte = this.getUtcDayEnd(endDate);
     }
 
     if (status && status !== 'all') {
@@ -695,8 +708,8 @@ export class AbsenceService {
 
     if (startDate || endDate) {
       whereClause.date = {};
-      if (startDate) whereClause.date.gte = startDate;
-      if (endDate) whereClause.date.lte = endDate;
+      if (startDate) whereClause.date.gte = this.getUtcDayStart(startDate);
+      if (endDate) whereClause.date.lte = this.getUtcDayEnd(endDate);
     }
 
     if (status && status !== 'all') {

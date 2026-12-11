@@ -315,13 +315,17 @@ export default function ChatHub({ user, fullHeight = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [employees, myId, myDepartmentId, iAmHr, iAmAdmin, departments]);
 
+  const [startingDirect, setStartingDirect] = useState(false);
   const startDirect = async (otherId) => {
+    if (startingDirect) return;
+    setStartingDirect(true);
     try {
       const { data } = await api.openDirectChat(myId, otherId);
       setShowNew(false);
       await refreshConversations();
       openConversation(data.id);
     } catch (e) { alert(e?.response?.data?.error || 'Cannot open chat'); }
+    finally { setStartingDirect(false); }
   };
 
   const createGroup = async (deptId) => {

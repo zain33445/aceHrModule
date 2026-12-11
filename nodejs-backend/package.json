@@ -15,6 +15,7 @@
     "test-recording-assembly": "ts-node src/test-recording-assembly.ts",
     "test-recording-queue": "ts-node src/test-recording-queue.ts",
     "repair-recordings": "ts-node src/repair-recordings.ts",
+    "repair-chat-directs": "ts-node src/repair-chat-directs.ts",
     "test-call-e2e": "ts-node src/test-call-e2e.ts",
     "db:baseline": "ts-node src/db-baseline.ts",
     "test-recording-e2e": "ts-node src/test-recording-e2e.ts",
