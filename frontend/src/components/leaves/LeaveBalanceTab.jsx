@@ -3,6 +3,8 @@ import { CalendarCheck, Filter } from "lucide-react";
 import { Card, CardHeader, CardBody } from "../common/Card";
 import { SlideUp } from "../animations";
 import api from "../../services/api";
+import { NameSearch } from "../common/NameSearch";
+import { matchesName } from "../../utils/formatters";
 
 export const LeaveBalanceTab = () => {
   const [leaveTypes, setLeaveTypes] = useState([]);
@@ -10,6 +12,8 @@ export const LeaveBalanceTab = () => {
   const [departments, setDepartments] = useState([]);
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const visibleEmployees = employees.filter((e) => matchesName(e.name, search));
 
   const fetchSummary = useCallback(async (dept) => {
     setLoading(true);
@@ -61,8 +65,14 @@ export const LeaveBalanceTab = () => {
             ))}
           </select>
         </div>
+        <NameSearch
+          value={search}
+          onChange={setSearch}
+          names={employees.map((e) => e.name)}
+          className="w-[18rem]"
+        />
         <span className="text-xs text-neutral-500">
-          {employees.length} employee(s)
+          {visibleEmployees.length} employee(s)
         </span>
       </div>
 
@@ -78,7 +88,7 @@ export const LeaveBalanceTab = () => {
         <CardBody>
           {loading ? (
             <div className="text-center py-8">Loading...</div>
-          ) : employees.length === 0 ? (
+          ) : visibleEmployees.length === 0 ? (
             <div className="text-center py-12 text-neutral-400">
               <CalendarCheck size={40} className="mx-auto mb-3 opacity-40" />
               <p>No employees found</p>
@@ -121,7 +131,7 @@ export const LeaveBalanceTab = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {employees.map((emp) => (
+                  {visibleEmployees.map((emp) => (
                     <tr key={emp.id}>
                       <td className="font-medium sticky left-0 bg-white z-10">
                         {emp.name}

@@ -20,8 +20,34 @@ const readCols = () => {
 const fieldCls =
   'rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 
-export default function LiveGrid({ hub }) {
-  const { agents, connectionState } = hub;
+// A tile for an active employee whose app is not connected right now.
+function OfflineCell({ person }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+      <div className="relative flex aspect-video w-full items-center justify-center bg-neutral-100 text-neutral-400">
+        <WifiOff size={28} />
+        <span className="absolute left-2 top-2 rounded bg-neutral-200 px-1.5 py-0.5 text-[11px] font-semibold text-neutral-700">
+          Offline
+        </span>
+      </div>
+      <div className="px-2.5 py-1.5">
+        <p className="truncate text-xs font-semibold text-neutral-900" title={person.name}>{person.name}</p>
+        <p className="truncate text-[11px] text-neutral-500">{person.department || 'No department'}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function LiveGrid({ hub, employees = [] }) {
+  const { connectionState } = hub;
+  // Every active employee gets a tile; connected agents first, the rest as offline tiles.
+  const agents = useMemo(() => {
+    const live = new Set(hub.agents.map((a) => String(a.userId)));
+    const offline = employees
+      .filter((e) => e.status === 'active' && e.role !== 'admin' && e.role !== 'superadmin' && !live.has(String(e.id)))
+      .map((e) => ({ userId: e.id, name: e.name, department: e.department?.name, offline: true }));
+    return [...hub.agents, ...offline];
+  }, [hub.agents, employees]);
   const [dept, setDept] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -43,7 +69,7 @@ export default function LiveGrid({ hub }) {
     const q = query.trim().toLowerCase();
     return agents
       .filter((a) => (!activeDept || a.department === activeDept) && (!q || (a.name || '').toLowerCase().includes(q)))
-      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      .sort((a, b) => !!a.offline - !!b.offline || (a.name || '').localeCompare(b.name || ''));
   }, [agents, activeDept, query]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -130,7 +156,7 @@ export default function LiveGrid({ hub }) {
 
       {agents.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-300 py-16 text-center text-sm text-neutral-500">
-          No one is recording right now
+          No active employees
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-300 py-16 text-center text-sm text-neutral-500">
@@ -138,7 +164,9 @@ export default function LiveGrid({ hub }) {
         </div>
       ) : (
         <div className={`grid grid-cols-1 gap-3 ${COLS_CLS[cols]}`}>
-          {visible.map((a) => <LiveCell key={a.userId} hub={hub} agent={a} />)}
+          {visible.map((a) => (a.offline
+            ? <OfflineCell key={a.userId} person={a} />
+            : <LiveCell key={a.userId} hub={hub} agent={a} />))}
         </div>
       )}
     </div>

@@ -63,3 +63,7 @@ export const formatDateLocal = (date) => {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 };
+
+// Case-insensitive "name contains query"; an empty query matches everyone.
+export const matchesName = (name, query) =>
+  !query.trim() || (name || "").toLowerCase().includes(query.trim().toLowerCase());
