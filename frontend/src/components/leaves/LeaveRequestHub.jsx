@@ -15,6 +15,8 @@ import {
   HelpCircle,
 } from "lucide-react";
 import api from "../../services/api";
+import { NameSearch } from "../common/NameSearch";
+import { matchesName } from "../../utils/formatters";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 const generateIdempotencyKey = () =>
@@ -200,6 +202,7 @@ export const LeaveRequestHub = ({ user, isAdmin = false }) => {
   const [submitting, setSubmitting] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [filterStatus, setFilterStatus] = useState("all");
+  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
@@ -333,6 +336,10 @@ export const LeaveRequestHub = ({ user, isAdmin = false }) => {
     (b) => String(b.leave_type_id) === String(form.leave_type_id),
   );
 
+  const visibleRequests = isAdmin
+    ? requests.filter((r) => matchesName(r.user?.name, search))
+    : requests;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -352,6 +359,14 @@ export const LeaveRequestHub = ({ user, isAdmin = false }) => {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {isAdmin && (
+            <NameSearch
+              value={search}
+              onChange={setSearch}
+              names={requests.map((r) => r.user?.name)}
+              className="w-[16rem] py-2 border-neutral-200"
+            />
+          )}
           {/* Filter */}
           <div className="relative">
             <select
@@ -413,14 +428,14 @@ export const LeaveRequestHub = ({ user, isAdmin = false }) => {
           <div className="flex items-center justify-center h-32 text-neutral-400 text-sm">
             Loading requests…
           </div>
-        ) : requests.length === 0 ? (
+        ) : visibleRequests.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-40 bg-white border border-dashed border-neutral-200 rounded-xl gap-3">
             <PlaneTakeoff className="w-10 h-10 text-neutral-300" />
             <p className="text-neutral-400 text-sm">No leave requests found.</p>
           </div>
         ) : (
           <AnimatePresence mode="popLayout">
-            {requests.map((req) => (
+            {visibleRequests.map((req) => (
               <RequestCard
                 key={req.id}
                 req={req}

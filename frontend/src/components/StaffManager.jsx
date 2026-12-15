@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { Select, Modal } from "./common";
 import api from "../services/api";
+import { NameSearch } from "./common/NameSearch";
+import { matchesName } from "../utils/formatters";
 
 function StaffManager({
   employees,
@@ -53,7 +55,10 @@ function StaffManager({
     }
   };
 
-  const sortedEmployees = [...employees].sort((a, b) => b.id - a.id);
+  const [search, setSearch] = useState("");
+  const sortedEmployees = employees
+    .filter((e) => matchesName(e.name, search))
+    .sort((a, b) => b.id - a.id);
 
   const handleEdit = (id, field, value) => {
     setEditedValues((prev) => ({
@@ -681,6 +686,13 @@ function StaffManager({
           )}
         </form>
       </Modal>
+
+      <NameSearch
+        value={search}
+        onChange={setSearch}
+        names={employees.map((e) => e.name)}
+        className="w-[20rem]"
+      />
 
       {/* Employee Cards Grid — compact default */}
       <div

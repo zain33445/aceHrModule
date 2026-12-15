@@ -3,7 +3,10 @@ import { SlideUp } from "../animations";
 import { Card, CardHeader, CardBody } from "../common/Card";
 import { PayslipPDFButton } from "./PayslipPDFButton";
 import api from "../../services/api";
-import { formatDateLocal } from "../../utils/formatters";
+import { formatDateLocal, matchesName } from "../../utils/formatters";
+import { NameSearch } from "../common/NameSearch";
+
+const isActiveStaff = (e) => e.status === "active" && e.role !== "admin" && e.role !== "superadmin";
 
 export const PayrollTab = ({ report: propReport, loading: propLoading, onMonthChange, onFetch }) => {
   const [localReport, setLocalReport] = useState([]);
@@ -16,6 +19,15 @@ export const PayrollTab = ({ report: propReport, loading: propLoading, onMonthCh
   const [bulkPayMessage, setBulkPayMessage] = useState("");
   const [prevMonth, setPrevMonth] = useState("");
   const [preMonthLoading, setPreMonthLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  // The salary report has no role/status, so filter it against the staff list.
+  const [activeIds, setActiveIds] = useState(null);
+
+  useEffect(() => {
+    api.getEmployees()
+      .then((res) => setActiveIds(new Set((res.data || []).filter(isActiveStaff).map((e) => e.id))))
+      .catch((err) => console.error("Failed to fetch employees for payroll:", err));
+  }, []);
 
   const isControlled = propReport !== undefined;
 
@@ -44,6 +56,8 @@ export const PayrollTab = ({ report: propReport, loading: propLoading, onMonthCh
 
   const report = isControlled ? propReport : localReport;
   const loading = isControlled ? propLoading : localLoading;
+  const staffRows = (report || []).filter((emp) => !activeIds || activeIds.has(emp.id));
+  const rows = staffRows.filter((emp) => matchesName(emp.name, search));
 
   const handleMonthChange = (val) => {
     setBulkPayDate(val);
@@ -120,8 +134,14 @@ export const PayrollTab = ({ report: propReport, loading: propLoading, onMonthCh
         </div>
       </div>
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-4">
           <h3 className="text-lg font-semibold text-neutral-900">Payroll Summary</h3>
+          <NameSearch
+            value={search}
+            onChange={setSearch}
+            names={staffRows.map((emp) => emp.name)}
+            className="w-[18rem] py-2"
+          />
         </CardHeader>
         <CardBody>
           {loading ? (
@@ -142,7 +162,7 @@ export const PayrollTab = ({ report: propReport, loading: propLoading, onMonthCh
                     </tr>
                   </thead>
                   <tbody>
-                    {(report || []).slice(0, 20).map((emp) => (
+                    {rows.map((emp) => (
                       <tr key={emp.id}>
                         <td>
                           <p className="font-medium">{emp.name}</p>

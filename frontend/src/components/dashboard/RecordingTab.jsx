@@ -10,9 +10,9 @@ import LiveGrid from './recording/LiveGrid';
 import RecordingsByDay from './recording/RecordingsByDay';
 import RecordingSettings from './recording/RecordingSettings';
 
-function LiveTab() {
+function LiveTab({ employees }) {
   const hub = useLiveHub();
-  return <LiveGrid hub={hub} />;
+  return <LiveGrid hub={hub} employees={employees} />;
 }
 
 function readIsAdmin() {
@@ -55,7 +55,7 @@ export default function RecordingTab({ adminId, employees = [], isAdmin }) {
           </button>
         ))}
       </div>
-      {active === 'live' && <LiveTab />}
+      {active === 'live' && <LiveTab employees={employees} />}
       {active === 'recordings' && <RecordingsByDay employees={employees} isAdmin={admin} />}
       {active === 'settings' && admin && <RecordingSettings />}
     </div>
