@@ -26,6 +26,7 @@ import {
   getMessages,
   markRead,
   toggleMessageReaction,
+  deleteMessage,
   assertMemberAndGetParticipants,
 } from '../services/chat.service';
 import { requireUser } from '../middleware/requireUser';
@@ -223,6 +224,20 @@ router.post('/messages/:id/reactions', async (req, res) => {
   }
 });
 
+// Soft-delete the caller's own message (signed identity, like custom groups).
+router.delete('/messages/:id', requireUser, async (req, res) => {
+  try {
+    const result = await deleteMessage(me(req), String(req.params.id));
+    getChatGateway()?.broadcastMessageDeleted(result.participantIds, {
+      conversationId: result.conversationId,
+      messageId: result.messageId,
+    });
+    res.json({ ok: true, messageId: result.messageId });
+  } catch (err) {
+    handle(res, err);
+  }
+});
+
 router.post('/conversations/:id/read', async (req, res) => {
   const userId = actingUserId(req);
   if (!userId) return res.status(401).json({ error: 'user_id required' });
@@ -242,9 +257,9 @@ router.get('/attachments/:id', async (req, res) => {
   try {
     const att = await prisma.chatAttachment.findUnique({
       where: { id: parseInt(req.params.id) },
-      include: { message: { select: { conversation_id: true } } },
+      include: { message: { select: { conversation_id: true, deleted_at: true } } },
     });
-    if (!att) return res.status(404).json({ error: 'Attachment not found' });
+    if (!att || att.message.deleted_at) return res.status(404).json({ error: 'Attachment not found' });
     await assertMemberAndGetParticipants(att.message.conversation_id, userId); // 403 if not a member
     if (!fs.existsSync(att.storage_path)) return res.status(410).json({ error: 'File no longer available' });
 

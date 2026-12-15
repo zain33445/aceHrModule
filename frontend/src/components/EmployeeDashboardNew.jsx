@@ -46,6 +46,7 @@ import LeaveBalanceTab from "./leaves/LeaveBalanceTab";
 import { PayslipPDFButton } from "./salary/PayslipPDFButton";
 import { PayrollTab } from "./salary/PayrollTab";
 import { SettingsTab } from "./dashboard/SettingsTab";
+import AdminAttendanceTab from "./dashboard/AdminAttendanceTab";
 import RecordingTab from "./dashboard/RecordingTab";
 import { DepartmentManager } from "./departments/DepartmentManager";
 import { DataExportPanel } from "./export/DataExportPanel";
@@ -202,7 +203,8 @@ function EmployeeDashboard({ user, onLogout }) {
     if (
       grantedTabs.includes("employees") ||
       grantedTabs.includes("leave-allocation") ||
-      grantedTabs.includes("recording")
+      grantedTabs.includes("recording") ||
+      grantedTabs.includes("attendance")
     ) {
       fetchEmployees();
     }
@@ -738,6 +740,11 @@ function EmployeeDashboard({ user, onLogout }) {
     // Add admin tabs the user has been granted via Feature Access
     if (grantedTabs.length > 0) {
       const adminTabMap = {
+        attendance: {
+          id: "admin-attendance",
+          label: "Attendance",
+          content: <AdminAttendanceTab employees={employees} />,
+        },
         payroll: {
           id: "admin-payroll",
           label: "Payroll",
